@@ -3,8 +3,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Search, ShoppingBag, Star, Menu, ArrowRight,
-  ShieldCheck, TrendingUp, Heart, ChevronDown
+  Search,
+  Star,
+  Menu,
+  ArrowRight,
+  ShieldCheck,
+  TrendingUp,
+  Heart,
+  ChevronDown,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -49,6 +55,41 @@ const categoryDescriptions: Record<string, string> = {
   sports: "ออกกำลังกายและกลางแจ้ง",
 };
 
+function ProductImage({ url, name }: { url: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  if (!url || failed) {
+    return (
+      <div className="product-image-fallback" role="img" aria-label={name}>
+        <span>🛍️</span>
+        <small>ไม่มีภาพสินค้า</small>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={url}
+      alt={name}
+      loading="eager"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        minHeight: "190px",
+        objectFit: "contain",
+        padding: "12px",
+      }}
+    />
+  );
+}
+
 export default function Home() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("ทั้งหมด");
@@ -63,31 +104,34 @@ export default function Home() {
       setLoading(true);
       setError("");
 
-      const [categoryResult, productResult] = await Promise.all([
-        supabase
-          .from("categories")
-          .select("id,name,slug")
-          .eq("is_active", true)
-          .order("name"),
-        supabase
-          .from("products")
-          .select("*")
-          .eq("status", "published")
-          .order("rank_score", { ascending: false }),
-      ]);
+      try {
+        const [categoryResult, productResult] = await Promise.all([
+          supabase
+            .from("categories")
+            .select("id,name,slug")
+            .eq("is_active", true)
+            .order("name"),
+          supabase
+            .from("products")
+            .select("*")
+            .eq("status", "published")
+            .order("rank_score", { ascending: false }),
+        ]);
 
-      if (categoryResult.error || productResult.error) {
-        setError(
-          categoryResult.error?.message ||
-          productResult.error?.message ||
-          "ไม่สามารถโหลดข้อมูลได้"
-        );
-      } else {
+        if (categoryResult.error) throw categoryResult.error;
+        if (productResult.error) throw productResult.error;
+
         setCategories(categoryResult.data || []);
         setProducts(productResult.data || []);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "ไม่สามารถโหลดข้อมูลได้"
+        );
+      } finally {
+        setLoading(false);
       }
-
-      setLoading(false);
     }
 
     loadData();
@@ -96,8 +140,11 @@ export default function Home() {
   const filtered = useMemo(() => {
     return products.filter((p) => {
       const category = categories.find((c) => c.id === p.category_id);
+
       const categoryMatches =
-        activeCategory === "ทั้งหมด" || category?.name === activeCategory;
+        activeCategory === "ทั้งหมด" ||
+        category?.name === activeCategory;
+
       const searchMatches = p.name
         .toLowerCase()
         .includes(query.toLowerCase());
@@ -107,7 +154,9 @@ export default function Home() {
   }, [products, categories, query, activeCategory]);
 
   const money = (value: number | null) =>
-    value == null ? "สอบถามราคา" : `฿${Number(value).toLocaleString("th-TH")}`;
+    value == null
+      ? "สอบถามราคา"
+      : `฿${Number(value).toLocaleString("th-TH")}`;
 
   return (
     <main>
@@ -125,10 +174,10 @@ export default function Home() {
         </a>
 
         <nav className={mobileMenu ? "nav open" : "nav"}>
-          <a href="#home">หน้าแรก</a>
-          <a href="#categories">หมวดหมู่สินค้า</a>
-          <a href="#ranking">จัดอันดับสินค้า</a>
-          <a href="#about">เกี่ยวกับเรา</a>
+          <a href="#home" onClick={() => setMobileMenu(false)}>หน้าแรก</a>
+          <a href="#categories" onClick={() => setMobileMenu(false)}>หมวดหมู่สินค้า</a>
+          <a href="#ranking" onClick={() => setMobileMenu(false)}>จัดอันดับสินค้า</a>
+          <a href="#about" onClick={() => setMobileMenu(false)}>เกี่ยวกับเรา</a>
         </nav>
 
         <div className="header-actions">
@@ -150,7 +199,13 @@ export default function Home() {
           <div className="eyebrow">
             <span className="pulse" /> แพลตฟอร์มค้นหาสินค้าแนะนำ
           </div>
-          <h1>เลือกสิ่งที่ใช่<br /><em>ในแบบที่ดีที่สุด</em></h1>
+
+          <h1>
+            เลือกสิ่งที่ใช่
+            <br />
+            <em>ในแบบที่ดีที่สุด</em>
+          </h1>
+
           <p>
             รวมตัวเลือกสินค้าน่าสนใจจากหลากหลายหมวดหมู่
             ช่วยให้คุณค้นหา เปรียบเทียบ และตัดสินใจได้ง่ายขึ้นในที่เดียว
@@ -165,7 +220,9 @@ export default function Home() {
             />
             <button
               onClick={() =>
-                document.getElementById("ranking")?.scrollIntoView({ behavior: "smooth" })
+                document.getElementById("ranking")?.scrollIntoView({
+                  behavior: "smooth",
+                })
               }
             >
               ค้นหา
@@ -224,7 +281,9 @@ export default function Home() {
               key={c.id}
               className={`category ${activeCategory === c.name ? "selected" : ""}`}
               onClick={() =>
-                setActiveCategory(activeCategory === c.name ? "ทั้งหมด" : c.name)
+                setActiveCategory(
+                  activeCategory === c.name ? "ทั้งหมด" : c.name
+                )
               }
             >
               <span className="category-icon">
@@ -258,6 +317,7 @@ export default function Home() {
             >
               ทั้งหมด
             </button>
+
             {categories.map((c) => (
               <button
                 key={c.id}
@@ -273,43 +333,24 @@ export default function Home() {
             {loading ? (
               <div className="empty">กำลังโหลดข้อมูลสินค้า...</div>
             ) : error ? (
-              <div className="empty">
-                ไม่สามารถโหลดข้อมูลได้: {error}
-              </div>
+              <div className="empty">ไม่สามารถโหลดข้อมูลได้: {error}</div>
             ) : filtered.length ? (
               filtered.map((p, i) => {
-                const category = categories.find((c) => c.id === p.category_id);
+                const category = categories.find(
+                  (c) => c.id === p.category_id
+                );
+
                 return (
                   <article className="product-card" key={p.id}>
                     <div className="product-image cream">
                       <span className="rank">อันดับ {i + 1}</span>
 
-                      
-                  {p.image_url ? (
-  <img
-    src={p.image_url}
-    alt={p.name}
-    loading="lazy"
-    onError={(e) => {
-      e.currentTarget.style.display = "none";
-      e.currentTarget.parentElement?.classList.add("image-error");
-    }}
-    style={{
-      display: "block",
-      width: "100%",
-      height: "100%",
-      objectFit: "contain",
-      padding: "12px",
-    }}
-  />
-) : (
-  <span className="product-emoji">🛍️</span>
-)}
+                      <ProductImage url={p.image_url} name={p.name} />
 
+                      {p.is_featured && (
+                        <span className="tag">แนะนำ</span>
+                      )}
 
-
-                      
-                      {p.is_featured && <span className="tag">แนะนำ</span>}
                       <button className="heart" aria-label="บันทึกสินค้า">
                         <Heart size={17} />
                       </button>
@@ -319,14 +360,20 @@ export default function Home() {
                       <small className="product-category">
                         {category?.name || "สินค้าแนะนำ"}
                       </small>
+
                       <h3>{p.name}</h3>
+
                       <div className="rating">
                         <Star size={15} fill="currentColor" />
                         <b>{p.rating ?? "-"}</b>
-                        <span>({(p.review_count ?? 0).toLocaleString("th-TH")} รีวิว)</span>
+                        <span>
+                          ({(p.review_count ?? 0).toLocaleString("th-TH")} รีวิว)
+                        </span>
                       </div>
+
                       <div className="product-bottom">
                         <strong>{money(p.price)}</strong>
+
                         {p.shopee_url ? (
                           <a
                             href={p.shopee_url}
@@ -366,7 +413,11 @@ export default function Home() {
         <div className="about-icon">✦</div>
         <div>
           <div className="eyebrow">เกี่ยวกับ TOP CHOICE THAILAND</div>
-          <h2>ช่วยให้การเลือกซื้อ<br />เป็นเรื่องง่ายกว่าเดิม</h2>
+          <h2>
+            ช่วยให้การเลือกซื้อ
+            <br />
+            เป็นเรื่องง่ายกว่าเดิม
+          </h2>
           <p>
             เรารวบรวมข้อมูลสินค้าและตัวเลือกที่น่าสนใจ
             เพื่อช่วยให้คุณประกอบการตัดสินใจได้สะดวกยิ่งขึ้น
