@@ -283,19 +283,32 @@ export default function Home() {
                   <article className="product-card" key={p.id}>
                     <div className="product-image cream">
                       <span className="rank">อันดับ {i + 1}</span>
-                      {p.image_url ? (
-                        <img
-                          src={p.image_url}
-                          alt={p.name}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            objectFit: "contain",
-                          }}
-                        />
-                      ) : (
-                        <span className="product-emoji">🛍️</span>
-                      )}
+
+                      
+                  {p.image_url ? (
+  <img
+    src={p.image_url}
+    alt={p.name}
+    loading="lazy"
+    onError={(e) => {
+      e.currentTarget.style.display = "none";
+      e.currentTarget.parentElement?.classList.add("image-error");
+    }}
+    style={{
+      display: "block",
+      width: "100%",
+      height: "100%",
+      objectFit: "contain",
+      padding: "12px",
+    }}
+  />
+) : (
+  <span className="product-emoji">🛍️</span>
+)}
+
+
+
+                      
                       {p.is_featured && <span className="tag">แนะนำ</span>}
                       <button className="heart" aria-label="บันทึกสินค้า">
                         <Heart size={17} />
